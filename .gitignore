@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+
+# 本地运行日志
+*.log
+
+# Windows 本地启动入口，部署到 Streamlit Cloud 不需要
+*.lnk
+*.cmd
+start_app.ps1
+
+# Streamlit 本地缓存
+.streamlit/secrets.toml
