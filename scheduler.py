@@ -136,6 +136,24 @@ def johnson_three_machine(
     return sequence, message, True
 
 
+def _calculate_fmax_for_indices(
+    time_rows: list[list[float]], sequence_indices: tuple[int, ...], machine_count: int
+) -> float:
+    """快速计算一个排列的 Fmax，枚举时避免反复创建 DataFrame。"""
+    machine_completion = [0.0] * machine_count
+
+    for job_index in sequence_indices:
+        previous_machine_finish = 0.0
+        job_times = time_rows[job_index]
+        for machine_index in range(machine_count):
+            start_time = max(machine_completion[machine_index], previous_machine_finish)
+            finish_time = start_time + job_times[machine_index]
+            machine_completion[machine_index] = finish_time
+            previous_machine_finish = finish_time
+
+    return machine_completion[-1]
+
+
 def enumerate_optimal(processing_times: pd.DataFrame) -> tuple[list[str], float, pd.DataFrame]:
     """当 n <= 8 时，通过全排列枚举求严格最优解。"""
     times = _validate_processing_times(processing_times)
@@ -143,19 +161,20 @@ def enumerate_optimal(processing_times: pd.DataFrame) -> tuple[list[str], float,
     if len(jobs) > 8:
         raise ValueError("全排列枚举只适合 n <= 8 的小规模问题。")
 
-    best_sequence: list[str] | None = None
-    best_schedule: pd.DataFrame | None = None
+    time_rows = times.to_numpy(dtype=float).tolist()
+    machine_count = len(times.columns)
+    best_sequence_indices: tuple[int, ...] | None = None
     best_fmax = float("inf")
 
-    for sequence_tuple in permutations(jobs):
-        sequence = list(sequence_tuple)
-        schedule, fmax = calculate_schedule(times, sequence)
+    for sequence_indices in permutations(range(len(jobs))):
+        fmax = _calculate_fmax_for_indices(time_rows, sequence_indices, machine_count)
         if fmax < best_fmax:
-            best_sequence = sequence
-            best_schedule = schedule
+            best_sequence_indices = sequence_indices
             best_fmax = fmax
 
-    if best_sequence is None or best_schedule is None:
+    if best_sequence_indices is None:
         raise ValueError("没有可枚举的工件。")
 
+    best_sequence = [jobs[index] for index in best_sequence_indices]
+    best_schedule, best_fmax = calculate_schedule(times, best_sequence)
     return best_sequence, best_fmax, best_schedule
